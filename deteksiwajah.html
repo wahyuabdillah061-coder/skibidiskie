@@ -1,0 +1,156 @@
+<!DOCTYPE html>
+<html lang="id">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width,initial-scale=1" />
+    <title>Pengenalan Gambar Sederhana (AI Vision Mini)</title>
+    <script src="https://cdn.jsdelivr.net/npm/@tensorflow/tfjs@4.13.0"></script>
+    <script src="https://cdn.jsdelivr.net/npm/@tensorflow-models/coco-ssd"></script>
+    <style>
+      body {
+        margin: 0;
+        font-family: "Poppins", sans-serif;
+        background: #0b1025;
+        color: #e8f3ff;
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        height: 100vh;
+      }
+      .container {
+        text-align: center;
+        background: rgba(255, 255, 255, 0.04);
+        border: 1px solid rgba(255, 255, 255, 0.08);
+        border-radius: 16px;
+        padding: 16px;
+        width: 90%;
+        max-width: 600px;
+        box-shadow: 0 0 40px rgba(0, 0, 0, 0.6);
+      }
+      h1 {
+        color: #00b7ff;
+        font-size: 20px;
+        margin-bottom: 10px;
+      }
+      video {
+        width: 100%;
+        border-radius: 10px;
+        background: #000;
+      }
+      canvas {
+        position: absolute;
+        top: 0;
+        left: 0;
+      }
+      button {
+        background: #00b7ff;
+        border: none;
+        color: #001;
+        font-weight: bold;
+        border-radius: 10px;
+        padding: 8px 12px;
+        margin-top: 12px;
+        cursor: pointer;
+      }
+      button.stop {
+        background: transparent;
+        border: 1px solid #88a;
+        color: #fff;
+      }
+      #status {
+        margin-top: 10px;
+        color: #b7c9ff;
+        font-size: 14px;
+      }
+      .wrapper {
+        position: relative;
+        display: inline-block;
+      }
+    </style>
+  </head>
+  <body>
+    <div class="container">
+      <h1>Pengenalan Gambar Sederhana</h1>
+      <p>Deteksi objek secara otomatis dengan AI bawaan browser 🧠📷</p>
+
+      <div class="wrapper">
+        <video id="video" autoplay playsinline muted></video>
+        <canvas id="canvas"></canvas>
+      </div>
+
+      <div>
+        <button id="startBtn">Mulai Kamera</button>
+        <button id="stopBtn" class="stop">Hentikan</button>
+      </div>
+
+      <div id="status">Status: Menunggu model...</div>
+    </div>
+
+    <script>
+      const video = document.getElementById("video");
+      const canvas = document.getElementById("canvas");
+      const ctx = canvas.getContext("2d");
+      const statusEl = document.getElementById("status");
+      let model = null;
+      let stream = null;
+      let running = false;
+
+      // 🔹 Muat model COCO-SSD
+      cocoSsd.load().then((loadedModel) => {
+        model = loadedModel;
+        statusEl.textContent = "Model siap! Klik 'Mulai Kamera'";
+      });
+
+      async function startCamera() {
+        if (stream) return;
+        try {
+          stream = await navigator.mediaDevices.getUserMedia({
+            video: { facingMode: "environment", width: 640, height: 480 },
+          });
+          video.srcObject = stream;
+          running = true;
+          statusEl.textContent = "Kamera aktif, deteksi sedang berjalan...";
+          detectFrame();
+        } catch (e) {
+          statusEl.textContent = "Gagal akses kamera: " + e.message;
+        }
+      }
+
+      function stopCamera() {
+        if (stream) {
+          stream.getTracks().forEach((t) => t.stop());
+          stream = null;
+          running = false;
+          statusEl.textContent = "Kamera dihentikan.";
+          ctx.clearRect(0, 0, canvas.width, canvas.height);
+        }
+      }
+
+      async function detectFrame() {
+        if (!running || !model) return;
+        canvas.width = video.videoWidth;
+        canvas.height = video.videoHeight;
+        const predictions = await model.detect(video);
+        ctx.clearRect(0, 0, canvas.width, canvas.height);
+
+        // Gambar kotak dan label
+        predictions.forEach((p) => {
+          ctx.beginPath();
+          ctx.rect(...p.bbox);
+          ctx.lineWidth = 2;
+          ctx.strokeStyle = "#00ffb0";
+          ctx.fillStyle = "#00ffb0";
+          ctx.stroke();
+          ctx.font = "14px Poppins";
+          ctx.fillText(p.class + " (" + Math.round(p.score * 100) + "%)", p.bbox[0] + 5, p.bbox[1] > 10 ? p.bbox[1] - 5 : 10);
+        });
+
+        requestAnimationFrame(detectFrame);
+      }
+
+      document.getElementById("startBtn").onclick = startCamera;
+      document.getElementById("stopBtn").onclick = stopCamera;
+      window.addEventListener("beforeunload", stopCamera);
+    </script>
+  </body>
+</html>
